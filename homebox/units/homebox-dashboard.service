@@ -1,0 +1,20 @@
+[Unit]
+Description=Homebox: portrait status dashboard on tty1
+After=multi-user.target homebox-firstboot.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=__USERNAME__
+Environment=TERM=linux
+ExecStart=/usr/bin/tmux new-session -s dash /opt/homebox/status.sh \; split-window -v -l 45%% btop
+ExecStop=/usr/bin/tmux kill-session -t dash
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

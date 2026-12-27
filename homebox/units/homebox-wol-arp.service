@@ -1,0 +1,12 @@
+[Unit]
+Description=Homebox: permanent ARP entry for the desktop (Wake-on-LAN over Tailscale)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/homebox/wol-arp.sh
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

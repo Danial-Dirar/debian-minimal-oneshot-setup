@@ -1,0 +1,70 @@
+#### Debian 13 one-shot preseed. Rendered by build-usb.sh (@PLACEHOLDERS@ are filled from config.env).
+
+### Locale, keyboard
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+
+### Network
+d-i netcfg/choose_interface select auto
+d-i netcfg/get_hostname string @HOSTNAME@
+d-i netcfg/get_domain string lan
+d-i netcfg/hostname string @HOSTNAME@
+d-i netcfg/wireless_wep string
+@WIFI_BLOCK@
+d-i hw-detect/load_firmware boolean true
+
+### Mirror
+d-i mirror/country string manual
+d-i mirror/http/hostname string deb.debian.org
+d-i mirror/http/directory string /debian
+d-i mirror/http/proxy string
+
+### Accounts: no root login, one sudo user
+d-i passwd/root-login boolean false
+d-i passwd/user-fullname string @USERNAME@
+d-i passwd/username string @USERNAME@
+d-i passwd/user-password-crypted password @PASSHASH@
+
+### Clock
+d-i clock-setup/utc boolean true
+d-i time/zone string @TIMEZONE@
+d-i clock-setup/ntp boolean true
+
+### Disk: whole internal disk, one partition (+EFI/swap), no questions.
+# pick-disk.sh chooses the largest internal, non-USB disk. If it finds none, the installer asks.
+d-i partman/early_command string sh /cdrom/homebox/pick-disk.sh
+d-i partman-auto/method string regular
+d-i partman-auto/choose_recipe select atomic
+d-i partman-lvm/device_remove_lvm boolean true
+d-i partman-md/device_remove_md boolean true
+d-i partman-lvm/confirm boolean true
+d-i partman-lvm/confirm_nooverwrite boolean true
+d-i partman-efi/non_efi_system boolean true
+d-i partman-partitioning/confirm_write_new_label boolean true
+d-i partman/choose_partition select finish
+d-i partman/confirm boolean true
+d-i partman/confirm_nooverwrite boolean true
+
+### Apt
+d-i apt-setup/non-free-firmware boolean true
+d-i apt-setup/contrib boolean true
+d-i apt-setup/non-free boolean true
+d-i apt-setup/cdrom/set-first boolean false
+d-i apt-setup/disable-cdrom-entries boolean true
+
+### Packages: no desktop
+tasksel tasksel/first multiselect standard, ssh-server
+d-i pkgsel/include string sudo curl ca-certificates gnupg git tmux btop htop jq zram-tools wakeonlan ethtool lm-sensors network-manager console-setup rsync iputils-ping
+d-i pkgsel/upgrade select full-upgrade
+d-i pkgsel/update-policy select unattended-upgrades
+popularity-contest popularity-contest/participate boolean false
+
+### Boot loader
+d-i grub-installer/only_debian boolean true
+d-i grub-installer/with_other_os boolean false
+d-i grub-installer/bootdev string default
+
+### Finish: copy the homebox setup into the new system, then reboot
+d-i preseed/late_command string sh /cdrom/homebox/late.sh
+d-i finish-install/reboot_in_progress note
+d-i cdrom-detect/eject boolean true

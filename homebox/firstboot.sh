@@ -1,0 +1,79 @@
+#!/bin/bash
+# First boot of the installed system: needs the network. Output goes to tty1 (the laptop screen).
+# Safe to re-run: if it fails, it runs again on the next boot until it finishes.
+set -euo pipefail
+. /opt/homebox/config.env
+export DEBIAN_FRONTEND=noninteractive
+DONE=/var/lib/homebox/firstboot.done
+mkdir -p /var/lib/homebox
+
+say() { printf '\n\033[1;36m[homebox]\033[0m %s\n' "$*"; }
+
+clear || true
+say "First-boot setup started $(date '+%F %T'). Do not turn the laptop off."
+
+say "Waiting for the internet..."
+for _ in $(seq 120); do curl -fsI -m 5 https://deb.debian.org >/dev/null 2>&1 && break; sleep 5; done
+curl -fsI -m 5 https://deb.debian.org >/dev/null || { say "No internet after 10 minutes. Plug in Ethernet and reboot."; exit 1; }
+
+say "Updating packages..."
+apt-get update
+apt-get -y full-upgrade
+
+say "Compressed RAM swap (zram)..."
+printf 'ALGO=zstd\nPERCENT=50\nPRIORITY=100\n' > /etc/default/zramswap
+systemctl restart zramswap || true
+
+say "Docker..."
+apt-get install -y docker.io docker-compose
+usermod -aG docker "$USERNAME"
+systemctl enable --now docker
+if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
+
+say "Tailscale..."
+if ! command -v tailscale >/dev/null; then
+  curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  curl -fsSL https://pkgs.tailscale.com/stable/debian/trixie.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+  apt-get update
+  apt-get install -y tailscale
+fi
+printf 'net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n' > /etc/sysctl.d/99-tailscale.conf
+sysctl -p /etc/sysctl.d/99-tailscale.conf >/dev/null
+systemctl enable --now tailscaled
+
+say "Immich (photo cloud)..."
+mkdir -p /opt/immich /srv/immich/library /srv/immich/postgres
+cd /opt/immich
+if [ ! -f docker-compose.yml ]; then
+  curl -fsSL -o docker-compose.yml https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+  curl -fsSL -o .env https://github.com/immich-app/immich/releases/latest/download/example.env
+  sed -i \
+    -e 's#^UPLOAD_LOCATION=.*#UPLOAD_LOCATION=/srv/immich/library#' \
+    -e 's#^DB_DATA_LOCATION=.*#DB_DATA_LOCATION=/srv/immich/postgres#' \
+    -e "s#^DB_PASSWORD=.*#DB_PASSWORD=$(openssl rand -hex 16)#" \
+    -e "s|^# *TZ=.*|TZ=${TIMEZONE}|" .env
+  chmod 600 .env
+  # 4 GB RAM: machine learning (faces, smart search) is off by default.
+  # Start it with: docker compose --profile ml up -d   (or point Immich at an ML server on another PC)
+  printf 'services:\n  immich-machine-learning:\n    profiles: ["ml"]\n' > docker-compose.override.yml
+fi
+"${DC[@]}" pull
+"${DC[@]}" up -d
+
+say "Helpers (Wake-on-LAN relay, battery limit, wake-desktop command)..."
+ln -sf /opt/homebox/wake-desktop.sh /usr/local/bin/wake-desktop
+systemctl daemon-reload
+systemctl enable --now homebox-wol-arp.service homebox-battery.service
+
+say "Log this box into Tailscale: scan the QR code with your phone (or open the link)."
+say "It will advertise ${LAN_SUBNET} so the sleeping desktop can be woken from anywhere."
+tailscale up --ssh --advertise-routes="${LAN_SUBNET}" --hostname="${HOSTNAME}" --qr
+
+touch "$DONE"
+systemctl disable homebox-firstboot.service
+IP=$(tailscale ip -4 2>/dev/null | head -1)
+say "Done. Immich: http://${IP:-<tailscale-ip>}:2283  (create the admin account there first)."
+say "Approve the subnet route in the Tailscale admin console (Machines > ${HOSTNAME} > Edit route settings)."
+say "The status dashboard starts in 60 seconds. Log in on tty2 (Ctrl+Alt+F2) or over SSH."
+sleep 60
+systemctl enable --now homebox-dashboard.service

@@ -1,0 +1,10 @@
+[Unit]
+Description=Homebox: battery charge limit
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homebox/battery.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

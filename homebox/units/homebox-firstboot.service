@@ -1,0 +1,19 @@
+[Unit]
+Description=Homebox first-boot setup (Docker, Tailscale, Immich, helpers)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/homebox/firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homebox/firstboot.sh
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
