@@ -56,8 +56,18 @@ The desktop still needs Wake-on-LAN enabled in the BIOS and in the OS (`ethtool 
 | `homebox/status.sh` | Dashboard panel (machines, services, battery, temps) |
 | `homebox/wol-arp.sh`, `wake-desktop.sh` | Wake-on-LAN relay |
 | `homebox/battery.sh` | Charge limit via `charge_control_end_threshold` |
+| `homebox/docker-guard.sh` | Firewall rules so LAN hosts cannot reach containers |
+| `homebox/dash.tmux.conf` | Locked tmux config for the console dashboard |
 | `homebox/units/*.service` | systemd units |
 
 ## Tested
 - The build was tested on Arch-based CachyOS: the ISO keeps both the BIOS and UEFI El Torito images, and the hybrid MBR is intact.
 - The full unattended install has not been VM-tested yet; it was first run on real hardware (11th-gen i3 laptop, 4 GB RAM, 256 GB SSD).
+
+## Security notes
+- **Immich** is published on `127.0.0.1` only and reached over the tailnet with `tailscale serve`. It starts only after Tailscale is logged in, so nobody on the LAN can claim the admin account first.
+- **`docker-guard.sh`** (runs before `docker.service`): Debian 13 ships Docker Engine older than v28. On those versions, LAN neighbours can reach "127.0.0.1-only" ports, and can route straight to container IPs (this box forwards packets as a subnet router). The guard drops non-loopback packets to `127.0.0.0/8` and blocks forwarded traffic into Docker bridges. First boot stops Immich if the guard isn't active.
+- **Check from another LAN machine after install:** `curl -m 5 http://<homebox-lan-ip>:2283` must fail.
+- The **dashboard** runs as the unprivileged `homebox-dash` user in a tmux with every key unbound, so there's no shell on the console. The login user is not in the `docker` group.
+- **No default password.** A random temporary password is generated if none is set, and changing it is forced at first login. `SSH_PUBKEY` gives key-only SSH.
+- The **Debian ISO** is verified with `gpgv` against a one-key keyring pinned to the Debian CD signing key fingerprint.

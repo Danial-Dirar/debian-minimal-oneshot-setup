@@ -28,6 +28,8 @@ say "Docker..."
 apt-get install -y docker.io docker-compose
 # The login user is NOT added to the docker group (that would equal passwordless root). Use: sudo docker ...
 systemctl enable --now docker
+apt-get install -y iptables
+systemctl enable --now homebox-docker-guard.service
 if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
 
 say "Tailscale..."
@@ -71,6 +73,8 @@ grep -qE "^ *- '?2283:2283'?" docker-compose.yml && sed -i -E "s/^( *- )'?2283:2
 grep -q "127.0.0.1:2283:2283" docker-compose.yml || { say "Could not restrict the Immich port. Stopping (fail closed)."; exit 1; }
 "${DC[@]}" pull
 "${DC[@]}" up -d
+# Fail closed if the guard is not active (Docker < 28 would let LAN hosts reach the container).
+systemctl is-active --quiet homebox-docker-guard.service || { say "Docker firewall guard not active. Stopping Immich."; "${DC[@]}" down; exit 1; }
 tailscale serve --bg --tcp=2283 tcp://127.0.0.1:2283
 say "Immich is reachable only over Tailscale. Create the admin account now: http://$(tailscale ip -4 | head -1):2283"
 

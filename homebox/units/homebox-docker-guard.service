@@ -1,0 +1,12 @@
+[Unit]
+Description=Homebox: firewall guard so LAN hosts cannot reach Docker containers
+Before=docker.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/homebox/docker-guard.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target docker.service
