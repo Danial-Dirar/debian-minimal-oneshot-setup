@@ -50,7 +50,15 @@ esac
 [ "${#TEMP_PASSWORD}" -ge 10 ] || { echo "TEMP_PASSWORD must be at least 10 characters."; exit 1; }
 PASSHASH=$(openssl passwd -6 "$TEMP_PASSWORD")
 WIFI_BLOCK=""
-if [ -n "${WIFI_SSID:-}" ]; then
+case "${NETWORK:-}" in
+  wifi)
+    [ -n "${WIFI_SSID:-}" ] || { echo "NETWORK=wifi but WIFI_SSID is empty in config.env."; exit 1; }
+    [ "${#WIFI_PASSWORD}" -ge 8 ] && [ "${#WIFI_PASSWORD}" -le 63 ] \
+      || { echo "WIFI_PASSWORD must be 8-63 characters (WPA2). The installer cannot ask for it later."; exit 1; } ;;
+  ethernet) echo "   NETWORK=ethernet: plug the cable in BEFORE booting the stick." ;;
+  *) echo "Set NETWORK=wifi or NETWORK=ethernet in config.env."; exit 1 ;;
+esac
+if [ "${NETWORK}" = wifi ]; then
   WIFI_BLOCK="d-i netcfg/wireless_essid string ${WIFI_SSID}
 d-i netcfg/wireless_essid_again string ${WIFI_SSID}
 d-i netcfg/wireless_security_type select wpa
