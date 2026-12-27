@@ -26,7 +26,7 @@ systemctl restart zramswap || true
 
 say "Docker..."
 apt-get install -y docker.io docker-compose
-usermod -aG docker "$USERNAME"
+# The login user is NOT added to the docker group (that would equal passwordless root). Use: sudo docker ...
 systemctl enable --now docker
 if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
 
@@ -40,6 +40,15 @@ fi
 printf 'net.ipv4.ip_forward = 1\nnet.ipv6.conf.all.forwarding = 1\n' > /etc/sysctl.d/99-tailscale.conf
 sysctl -p /etc/sysctl.d/99-tailscale.conf >/dev/null
 systemctl enable --now tailscaled
+
+say "Helpers (Wake-on-LAN relay, battery limit, wake-desktop command)..."
+ln -sf /opt/homebox/wake-desktop.sh /usr/local/bin/wake-desktop
+systemctl daemon-reload
+systemctl enable --now homebox-wol-arp.service homebox-battery.service
+
+say "Log this box into Tailscale: scan the QR code with your phone (or open the link)."
+say "It will advertise ${LAN_SUBNET} so the sleeping desktop can be woken from anywhere."
+tailscale up --ssh --advertise-routes="${LAN_SUBNET}" --hostname="${HOSTNAME}" --qr
 
 say "Immich (photo cloud)..."
 mkdir -p /opt/immich /srv/immich/library /srv/immich/postgres
@@ -57,17 +66,13 @@ if [ ! -f docker-compose.yml ]; then
   # Start it with: docker compose --profile ml up -d   (or point Immich at an ML server on another PC)
   printf 'services:\n  immich-machine-learning:\n    profiles: ["ml"]\n' > docker-compose.override.yml
 fi
+# Publish Immich on loopback only; the tailnet reaches it through tailscale serve. The LAN cannot.
+grep -qE "^ *- '?2283:2283'?" docker-compose.yml && sed -i -E "s/^( *- )'?2283:2283'?/\1'127.0.0.1:2283:2283'/" docker-compose.yml
+grep -q "127.0.0.1:2283:2283" docker-compose.yml || { say "Could not restrict the Immich port. Stopping (fail closed)."; exit 1; }
 "${DC[@]}" pull
 "${DC[@]}" up -d
-
-say "Helpers (Wake-on-LAN relay, battery limit, wake-desktop command)..."
-ln -sf /opt/homebox/wake-desktop.sh /usr/local/bin/wake-desktop
-systemctl daemon-reload
-systemctl enable --now homebox-wol-arp.service homebox-battery.service
-
-say "Log this box into Tailscale: scan the QR code with your phone (or open the link)."
-say "It will advertise ${LAN_SUBNET} so the sleeping desktop can be woken from anywhere."
-tailscale up --ssh --advertise-routes="${LAN_SUBNET}" --hostname="${HOSTNAME}" --qr
+tailscale serve --bg --tcp=2283 tcp://127.0.0.1:2283
+say "Immich is reachable only over Tailscale. Create the admin account now: http://$(tailscale ip -4 | head -1):2283"
 
 touch "$DONE"
 systemctl disable homebox-firstboot.service

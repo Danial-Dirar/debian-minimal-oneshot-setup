@@ -12,7 +12,10 @@ chmod 600 /target/opt/homebox/config.env
 sed -i -e '/^TEMP_PASSWORD=/d' -e '/^WIFI_PASSWORD=/d' /target/opt/homebox/config.env
 chmod +x /target/opt/homebox/*.sh
 cp /target/opt/homebox/units/*.service /target/etc/systemd/system/
-sed -i "s/__USERNAME__/$USERNAME/" /target/etc/systemd/system/homebox-dashboard.service
+# The dashboard runs as its own unprivileged user (no sudo, no docker, no login shell).
+in-target useradd --system --create-home --home-dir /var/lib/homebox-dash --shell /usr/sbin/nologin homebox-dash
+cp /target/opt/homebox/dash.tmux.conf /target/var/lib/homebox-dash/.tmux.conf
+in-target chown homebox-dash:homebox-dash /var/lib/homebox-dash/.tmux.conf
 in-target systemctl enable homebox-firstboot.service
 
 # tty1 belongs to the setup log, then to the dashboard. Log in on tty2 (Ctrl+Alt+F2) or via SSH.
@@ -30,6 +33,15 @@ printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHa
 
 # Bigger console font for a small portrait screen.
 sed -i 's/^FONTFACE=.*/FONTFACE="Terminus"/; s/^FONTSIZE=.*/FONTSIZE="8x16"/' /target/etc/default/console-setup || true
+
+# SSH: key-only if a public key was given.
+if [ -n "${SSH_PUBKEY:-}" ]; then
+  mkdir -p "/target/home/$USERNAME/.ssh"
+  printf '%s\n' "$SSH_PUBKEY" > "/target/home/$USERNAME/.ssh/authorized_keys"
+  in-target chown -R "$USERNAME:$USERNAME" "/home/$USERNAME/.ssh"
+  chmod 700 "/target/home/$USERNAME/.ssh"; chmod 600 "/target/home/$USERNAME/.ssh/authorized_keys"
+  printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > /target/etc/ssh/sshd_config.d/10-homebox.conf
+fi
 
 # The temporary password must be changed at first login.
 in-target chage -d 0 "$USERNAME"

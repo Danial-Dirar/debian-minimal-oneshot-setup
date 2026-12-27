@@ -4,7 +4,13 @@ After=multi-user.target homebox-firstboot.service
 Conflicts=getty@tty1.service
 
 [Service]
-User=__USERNAME__
+User=homebox-dash
+Group=homebox-dash
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/homebox-dash
 Environment=TERM=linux
 ExecStart=/usr/bin/tmux new-session -s dash /opt/homebox/status.sh \; split-window -v -l 45%% btop
 ExecStop=/usr/bin/tmux kill-session -t dash

@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 [ -f config.env ] || { echo "Missing config.env. Run: cp config.env.example config.env  and edit it."; exit 1; }
 # shellcheck disable=SC1091
 . ./config.env
-for t in curl gpg xorriso openssl; do command -v "$t" >/dev/null || { echo "Missing tool: $t"; exit 1; }; done
+for t in curl gpg gpgv xorriso openssl python3; do command -v "$t" >/dev/null || { echo "Missing tool: $t"; exit 1; }; done
 
 CACHE=${ISO_CACHE:-$HOME/.cache/debian-oneshot}
 BASE=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
@@ -18,8 +18,16 @@ mkdir -p "$CACHE"
 echo "== Fetching and verifying the official Debian netinst ISO"
 curl -fsSL -o "$CACHE/SHA512SUMS" "$BASE/SHA512SUMS"
 curl -fsSL -o "$CACHE/SHA512SUMS.sign" "$BASE/SHA512SUMS.sign"
-gpg --list-keys "$DEBIAN_KEY" >/dev/null 2>&1 || gpg --keyserver keyring.debian.org --recv-keys "$DEBIAN_KEY"
-gpg --verify "$CACHE/SHA512SUMS.sign" "$CACHE/SHA512SUMS" 2>&1 | grep -q 'Good signature' \
+if [ ! -s "$CACHE/debian-cd.gpg" ]; then
+  tmpgpg=$(mktemp -d)
+  gpg --homedir "$tmpgpg" --quiet --keyserver keyring.debian.org --recv-keys "$DEBIAN_KEY"
+  fpr=$(gpg --homedir "$tmpgpg" --with-colons --fingerprint "$DEBIAN_KEY" | awk -F: '/^fpr/{print $10; exit}')
+  [ "$fpr" = "$DEBIAN_KEY" ] || { echo "Fetched key fingerprint mismatch: $fpr"; rm -rf "$tmpgpg"; exit 1; }
+  gpg --homedir "$tmpgpg" --export "$DEBIAN_KEY" > "$CACHE/debian-cd.gpg"
+  rm -rf "$tmpgpg"
+fi
+# gpgv trusts only the keys in this one-key keyring, and its exit status is the verdict.
+gpgv --keyring "$CACHE/debian-cd.gpg" "$CACHE/SHA512SUMS.sign" "$CACHE/SHA512SUMS" 2>/dev/null \
   || { echo "SHA512SUMS signature check FAILED"; exit 1; }
 ISO_NAME=$(awk '/debian-[0-9.]+-amd64-netinst\.iso$/{print $2}' "$CACHE/SHA512SUMS")
 [ -f "$CACHE/$ISO_NAME" ] || curl -fL -o "$CACHE/$ISO_NAME" "$BASE/$ISO_NAME"
@@ -34,6 +42,12 @@ xorriso -osirrox on -indev "$SRC" -extract / build/iso >/dev/null 2>&1
 chmod -R u+w build/iso
 
 echo "== Adding preseed and homebox setup"
+case "${TEMP_PASSWORD:-}" in ""|changeme|password|admin)
+  TEMP_PASSWORD="homebox-$(openssl rand -hex 4)"
+  sed -i "s/^TEMP_PASSWORD=.*/TEMP_PASSWORD=$TEMP_PASSWORD/" config.env
+  echo "   Generated a random temporary password: $TEMP_PASSWORD  (saved in config.env)";;
+esac
+[ "${#TEMP_PASSWORD}" -ge 10 ] || { echo "TEMP_PASSWORD must be at least 10 characters."; exit 1; }
 PASSHASH=$(openssl passwd -6 "$TEMP_PASSWORD")
 WIFI_BLOCK=""
 if [ -n "${WIFI_SSID:-}" ]; then
