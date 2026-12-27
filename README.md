@@ -1,9 +1,6 @@
 <div align="center">
 
-# debian-minimal-oneshot-setup
-
-**Plug in. Boot. Walk away.**
-One USB stick turns an old laptop into an always-on home server.
+<img src="assets/banner.svg" alt="debian-minimal-oneshot-setup: plug in, boot, walk away. One USB stick turns an old laptop into an always-on homelab box." width="100%">
 
 ![Debian 13](https://img.shields.io/badge/Debian-13_trixie-A81D33?logo=debian&logoColor=white)
 ![Tailscale](https://img.shields.io/badge/Tailscale-subnet_router-242424?logo=tailscale&logoColor=white)
@@ -138,3 +135,7 @@ The desktop still needs Wake-on-LAN enabled in the **BIOS** and the **OS** (`eth
 
 - **ASUS VivoBook X515EA**: Intel Core i3 11th gen, 4 GB RAM, 256 GB SSD, USB-Ethernet adapter. Battery charge limit supported.
 - Built on CachyOS (Arch). Debian 13.8 netinst.
+
+---
+
+<sub>Banner icons from [Simple Icons](https://simpleicons.org) (CC0). Debian, Tailscale, Immich and Docker names and logos are trademarks of their respective owners; this project is not affiliated with them.</sub>
