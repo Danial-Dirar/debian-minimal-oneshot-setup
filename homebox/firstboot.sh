@@ -59,7 +59,7 @@ systemctl enable --now homebox-wol-arp.service homebox-battery.service
 
 say "Log this box into Tailscale: scan the QR code with your phone (or open the link)."
 say "It will advertise ${LAN_SUBNET} so the sleeping desktop can be woken from anywhere."
-tailscale up --ssh --advertise-routes="${LAN_SUBNET:-}" --hostname="${HOSTNAME}" --qr
+tailscale up --ssh --accept-dns=false --advertise-routes="${LAN_SUBNET:-}" --hostname="${HOSTNAME}" --qr
 
 say "Immich (photo cloud)..."
 mkdir -p /opt/immich /srv/immich/library /srv/immich/postgres
