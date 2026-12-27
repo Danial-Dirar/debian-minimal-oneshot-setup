@@ -1,73 +1,140 @@
-# debian-oneshot-installer
+<div align="center">
 
-Plug in, boot, walk away. A USB stick that turns an old laptop into an always-on **home box**:
+# debian-minimal-oneshot-setup
 
-- **Debian 13**, minimal, no desktop, with automatic security updates.
-- **Tailscale** with a **subnet router**, so your home LAN is reachable from anywhere, even behind CGNAT.
-- **Wake-on-LAN relay**: wake your sleeping desktop from anywhere (Moonlight's *Wake* button works).
-- **Immich**: your own iCloud Photos, with automatic iPhone/Android backup over Tailscale.
-- **Portrait status dashboard** on the laptop screen.
-- Laptop-as-server settings: keeps running with the lid closed, battery charge limit, zram swap, rotated console.
+**Plug in. Boot. Walk away.**
+One USB stick turns an old laptop into an always-on home server.
 
-It is the official Debian netinst ISO (signature-checked) plus a preseed file and a small first-boot script. Nothing is downloaded from unofficial mirrors.
+![Debian 13](https://img.shields.io/badge/Debian-13_trixie-A81D33?logo=debian&logoColor=white)
+![Tailscale](https://img.shields.io/badge/Tailscale-subnet_router-242424?logo=tailscale&logoColor=white)
+![Immich](https://img.shields.io/badge/Immich-photo_cloud-4250AF?logo=immich&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+![UEFI + BIOS](https://img.shields.io/badge/boot-UEFI_%2B_BIOS-555)
 
-> ⚠️ **Booting this stick erases the internal disk of the machine after a 10-second menu.** Label the stick. Don't leave it plugged into a PC you care about.
+</div>
+
+---
+
+## What you get
+
+| | Feature | |
+|---|---|---|
+| 🐧 | **Debian 13, minimal** | No desktop, ~200 MB RAM idle, automatic security updates |
+| 🔐 | **Tailscale** + subnet router | Your whole home LAN reachable from anywhere, even behind CGNAT. No port forwarding |
+| ⚡ | **Wake-on-LAN relay** | Wake your sleeping desktop from anywhere. Moonlight's *Wake* button just works |
+| 📸 | **Immich** | Your own iCloud Photos: automatic iPhone/Android backup, timeline, albums, map |
+| 📟 | **Portrait status dashboard** | The laptop screen shows machines, services, battery and temps |
+| 🔋 | **Laptop-as-server tweaks** | Lid closed = keeps running, battery charge limit, zram swap, rotated console |
+
+Built from the **official Debian netinst ISO**, signature-checked against the pinned Debian CD key, plus a preseed file and a first-boot script. Nothing comes from unofficial mirrors.
+
+> [!WARNING]
+> **Booting this stick erases the internal disk of that machine** after a 10-second boot menu.
+> Label the stick. Unplug it once the install is done.
+
+---
+
+## Quick start
+
+```bash
+git clone https://github.com/Danial-Dirar/debian-minimal-oneshot-setup.git
+cd debian-minimal-oneshot-setup
+cp config.env.example config.env      # user, timezone, network, desktop IP/MAC, …
+./build-usb.sh                        # -> build/homebox.iso   (curl, gpg, gpgv, xorriso, openssl, python3)
+sudo ./write-usb.sh /dev/sdX          # refuses non-USB disks, asks you to type the device name
+```
+
+Plug the stick into the target machine, open the one-time boot menu (F12 / F9 / Esc), and pick the USB. Then walk away.
+
+> [!IMPORTANT]
+> The installer can't ask questions, so pick the network in `config.env`:
+> - **`NETWORK=ethernet`**: plug the cable in **before** booting. USB-Ethernet adapters work.
+> - **`NETWORK=wifi`**: set `WIFI_SSID` and `WIFI_PASSWORD` (8–63 chars). The build refuses otherwise.
+
+---
 
 ## How it works
-| Stage | What happens |
-|---|---|
-| Boot menu | "Homebox AUTO install" is the default after 10 s (UEFI and BIOS) |
-| Installer | Preseeded: no questions. `pick-disk.sh` picks the largest internal non-USB disk; if none is found, the installer asks |
-| End of install | `late.sh` copies `homebox/` to `/opt/homebox`, sets portrait console + lid/logind settings, and forces a password change |
-| First boot | `firstboot.sh` on tty1 installs Docker, Tailscale and Immich, starts the helpers, and shows a **Tailscale login QR code** |
-| After that | tty1 shows the dashboard; log in on tty2 (Ctrl+Alt+F2) or over SSH |
 
-## Use
-```bash
-cp config.env.example config.env     # fill in user, timezone, desktop IP/MAC, LAN subnet, …
-./build-usb.sh                       # -> build/homebox.iso  (needs curl, gpg, xorriso, openssl)
-sudo ./write-usb.sh /dev/sdX         # refuses non-USB disks, asks you to type the device name
+```text
+ USB boot ──► Debian installer (preseeded, zero questions)
+               ├─ pick-disk.sh  → largest internal, non-USB disk
+               └─ late.sh       → copies homebox/ to /opt/homebox, portrait console,
+                                  lid/logind settings, forced password change
+      ▼
+ First boot ──► firstboot.sh  (on the laptop screen, retries until done)
+               ├─ zram, Docker, firewall guard
+               ├─ Tailscale ──► shows a login QR code: scan it with your phone
+               ├─ Immich (loopback only, exposed to the tailnet via `tailscale serve`)
+               └─ Wake-on-LAN relay, battery limit
+      ▼
+ Every boot ──► portrait dashboard on tty1 · login on tty2 (Ctrl+Alt+F2) or SSH
 ```
-Then boot the laptop from the stick: one-time boot menu, usually F12 / F9 / Esc.
 
-`config.env` is git-ignored. It holds your network details, and it ends up only on the stick. The temporary password and Wi-Fi password are removed from the installed copy.
+## After the install
 
-## After the first boot
-1. Scan the QR code on the laptop screen to add it to your tailnet.
-2. Tailscale admin console > Machines > *homebox* > **Edit route settings**: approve the subnet route.
-3. Open `http://<homebox-tailscale-ip>:2283`, create the Immich admin account, and install the Immich app on the phone.
-4. In Immich > Administration > Settings > Machine Learning, either turn it off, or point it at an `immich-machine-learning` container on a PC with a GPU. On 4 GB RAM it is disabled by default (`docker compose --profile ml up -d` enables it locally).
-5. Give the desktop a DHCP reservation on the router so its IP never changes.
+1. **Scan the QR code** on the laptop screen. The box joins your tailnet.
+2. In the Tailscale admin console: **Machines › homebox › Edit route settings**, and approve the subnet route.
+3. Open **`http://<homebox-tailscale-ip>:2283`**, create the Immich admin account, and install the Immich app on your phone.
+4. **Machine learning** (faces, smart search) is off by default on 4 GB RAM. Either:
+   - enable it locally with `sudo docker compose --profile ml up -d` in `/opt/immich`, or
+   - point Immich at an `immich-machine-learning` container on a PC with a GPU.
+5. Give your desktop a **DHCP reservation** on the router, so its IP never changes.
 
-## Wake-on-LAN from anywhere: why this works
-Magic packets don't cross the internet, and behind CGNAT you can't port-forward. The home box advertises the LAN subnet over Tailscale and keeps a **permanent ARP entry** for the desktop (`wol-arp.sh`). A packet sent to the desktop's LAN IP from anywhere on the tailnet reaches the box, and the box puts it on the wire to the desktop's MAC address, even while the desktop is off. Moonlight sends its wake packets to the host's LAN IP, so its Wake button just works. On the box itself: `wake-desktop`.
+---
 
-The desktop still needs Wake-on-LAN enabled in the BIOS and in the OS (`ethtool -s <nic> wol g`, persistent via NetworkManager).
+## Wake-on-LAN from anywhere
+
+Magic packets don't cross the internet, and behind CGNAT you can't port-forward. So:
+
+```text
+ phone (anywhere) ──Tailscale──► homebox ──LAN──► desktop NIC (powered off, listening)
+                                  │
+                                  └─ advertises the LAN subnet and keeps a PERMANENT ARP
+                                     entry for the desktop, so packets for its LAN IP still
+                                     go out to its MAC while it's off
+```
+
+Moonlight sends its wake packets to the host's LAN IP, so its **Wake** button works from anywhere. On the box itself, run `wake-desktop`.
+
+The desktop still needs Wake-on-LAN enabled in the **BIOS** and the **OS** (`ethtool -s <nic> wol g`, made persistent with NetworkManager).
+
+---
+
+## Security
+
+- **Immich** is published on `127.0.0.1` only. It starts only after Tailscale is logged in, so nobody on the LAN can claim the admin account first.
+- **`docker-guard.sh`**: Debian 13 ships Docker Engine older than v28. On those versions, LAN neighbours can reach "127.0.0.1-only" ports and route straight to container IPs (this box forwards packets). The guard drops both paths, and first boot stops Immich if the guard isn't active.
+  - Check from another LAN machine: `curl -m 5 http://<homebox-lan-ip>:2283` must **fail**.
+- **Dashboard** runs as the unprivileged `homebox-dash` user in a tmux with every key unbound, so there's no shell on the console. The login user is **not** in the `docker` group.
+- **No default password.** A random temporary password is generated if none is set, and changing it is forced at first login. `SSH_PUBKEY` gives key-only SSH.
+- `config.env` is **git-ignored** and ends up only on the stick. The temporary password and Wi-Fi password are removed from the installed copy.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "Invalid passphrase" loop in the installer | No cable and no Wi-Fi in `config.env`. Plug in Ethernet, *Go Back* › *Configure the network*. Or rebuild with `NETWORK=wifi` |
+| Console rotated the wrong way | `echo 3 \| sudo tee /sys/class/graphics/fbcon/rotate_all`, then set `fbcon=rotate:3` in `/etc/default/grub` and run `sudo update-grub` |
+| `TLS handshake timeout` pulling images | Broken ISP IPv6. First boot now detects this and switches to IPv4 only (`/etc/sysctl.d/90-homebox-no-ipv6.conf`) |
+| First boot stopped with an error | It retries on every boot. Watch it on tty1, or run `journalctl -u homebox-firstboot -b` |
 
 ## Files
+
 | File | Role |
 |---|---|
-| `build-usb.sh` | Download + verify the Debian ISO, add preseed/homebox, set the boot menu default, repack |
+| `build-usb.sh` | Download + verify the Debian ISO, add preseed and homebox, set the boot default, repack (BIOS + UEFI) |
 | `write-usb.sh` | Safe `dd` to a USB stick |
 | `preseed.cfg.in` | Debian installer answers (template) |
-| `homebox/pick-disk.sh` | Chooses the install disk inside the installer |
+| `homebox/pick-disk.sh` | Picks the install disk inside the installer |
 | `homebox/late.sh` | End-of-install tweaks in the new system |
-| `homebox/firstboot.sh` | Docker, Tailscale, Immich, helpers (runs once, retries until done) |
-| `homebox/status.sh` | Dashboard panel (machines, services, battery, temps) |
+| `homebox/firstboot.sh` | zram, Docker, Tailscale, Immich, helpers (runs once, retries until done) |
+| `homebox/status.sh`, `dash.tmux.conf` | Portrait dashboard |
 | `homebox/wol-arp.sh`, `wake-desktop.sh` | Wake-on-LAN relay |
+| `homebox/docker-guard.sh` | Firewall rules so LAN hosts can't reach containers |
 | `homebox/battery.sh` | Charge limit via `charge_control_end_threshold` |
-| `homebox/docker-guard.sh` | Firewall rules so LAN hosts cannot reach containers |
-| `homebox/dash.tmux.conf` | Locked tmux config for the console dashboard |
 | `homebox/units/*.service` | systemd units |
 
-## Tested
-- The build was tested on Arch-based CachyOS: the ISO keeps both the BIOS and UEFI El Torito images, and the hybrid MBR is intact.
-- The full unattended install has not been VM-tested yet; it was first run on real hardware (11th-gen i3 laptop, 4 GB RAM, 256 GB SSD).
+## Tested on
 
-## Security notes
-- **Immich** is published on `127.0.0.1` only and reached over the tailnet with `tailscale serve`. It starts only after Tailscale is logged in, so nobody on the LAN can claim the admin account first.
-- **`docker-guard.sh`** (runs before `docker.service`): Debian 13 ships Docker Engine older than v28. On those versions, LAN neighbours can reach "127.0.0.1-only" ports, and can route straight to container IPs (this box forwards packets as a subnet router). The guard drops non-loopback packets to `127.0.0.0/8` and blocks forwarded traffic into Docker bridges. First boot stops Immich if the guard isn't active.
-- **Check from another LAN machine after install:** `curl -m 5 http://<homebox-lan-ip>:2283` must fail.
-- The **dashboard** runs as the unprivileged `homebox-dash` user in a tmux with every key unbound, so there's no shell on the console. The login user is not in the `docker` group.
-- **No default password.** A random temporary password is generated if none is set, and changing it is forced at first login. `SSH_PUBKEY` gives key-only SSH.
-- The **Debian ISO** is verified with `gpgv` against a one-key keyring pinned to the Debian CD signing key fingerprint.
+- **ASUS VivoBook X515EA**: Intel Core i3 11th gen, 4 GB RAM, 256 GB SSD, USB-Ethernet adapter. Battery charge limit supported.
+- Built on CachyOS (Arch). Debian 13.8 netinst.

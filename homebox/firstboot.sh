@@ -16,6 +16,15 @@ say "Waiting for the internet..."
 for _ in $(seq 120); do curl -fsI -m 5 https://deb.debian.org >/dev/null 2>&1 && break; sleep 5; done
 curl -fsI -m 5 https://deb.debian.org >/dev/null || { say "No internet after 10 minutes. Plug in Ethernet and reboot."; exit 1; }
 
+# Some ISPs hand out IPv6 addresses but the IPv6 path stalls (TLS handshakes time out, e.g. Docker Hub).
+# If there is an IPv6 default route but IPv6 HTTPS fails while IPv4 works, use IPv4 only.
+if ip -6 route show default | grep -q . && ! curl -6 -fsI -m 10 https://deb.debian.org >/dev/null 2>&1; then
+  say "IPv6 is broken on this network; switching to IPv4 only."
+  printf '# Homebox: IPv6 path was broken at install time. Loopback keeps ::1.\nnet.ipv6.conf.all.disable_ipv6 = 1\nnet.ipv6.conf.default.disable_ipv6 = 1\nnet.ipv6.conf.lo.disable_ipv6 = 0\n' \
+    > /etc/sysctl.d/90-homebox-no-ipv6.conf
+  sysctl -p /etc/sysctl.d/90-homebox-no-ipv6.conf >/dev/null
+fi
+
 say "Updating packages..."
 apt-get update
 apt-get -y full-upgrade
@@ -71,7 +80,11 @@ fi
 # Publish Immich on loopback only; the tailnet reaches it through tailscale serve. The LAN cannot.
 grep -qE "^ *- '?2283:2283'?" docker-compose.yml && sed -i -E "s/^( *- )'?2283:2283'?/\1'127.0.0.1:2283:2283'/" docker-compose.yml
 grep -q "127.0.0.1:2283:2283" docker-compose.yml || { say "Could not restrict the Immich port. Stopping (fail closed)."; exit 1; }
-"${DC[@]}" pull
+for i in $(seq 6); do
+  "${DC[@]}" pull && break
+  [ "$i" = 6 ] && { say "Could not download the Immich images. Reboot to retry."; exit 1; }
+  say "Image download failed (try $i/6), retrying in 15 s..."; sleep 15
+done
 "${DC[@]}" up -d
 # Fail closed if the guard is not active (Docker < 28 would let LAN hosts reach the container).
 systemctl is-active --quiet homebox-docker-guard.service || { say "Docker firewall guard not active. Stopping Immich."; "${DC[@]}" down; exit 1; }
@@ -85,4 +98,5 @@ say "Done. Immich: http://${IP:-<tailscale-ip>}:2283  (create the admin account 
 say "Approve the subnet route in the Tailscale admin console (Machines > ${HOSTNAME} > Edit route settings)."
 say "The status dashboard starts in 60 seconds. Log in on tty2 (Ctrl+Alt+F2) or over SSH."
 sleep 60
-systemctl enable --now homebox-dashboard.service
+# --no-block: the dashboard is ordered after this unit, so waiting here would deadlock.
+systemctl enable --now --no-block homebox-dashboard.service
