@@ -64,12 +64,13 @@ d-i netcfg/wireless_essid_again string ${WIFI_SSID}
 d-i netcfg/wireless_security_type select wpa
 d-i netcfg/wireless_wpa string ${WIFI_PASSWORD}"
 fi
-export HOSTNAME USERNAME TIMEZONE
+LOCALE=${LOCALE:-en_US.UTF-8}; KEYMAP=${KEYMAP:-us}
+export HOSTNAME USERNAME TIMEZONE LOCALE KEYMAP
 python3 - "$PASSHASH" "$WIFI_BLOCK" <<'PY'
 import os, re, sys
 passhash, wifi = sys.argv[1], sys.argv[2]
 s = open("preseed.cfg.in").read()
-for k in ("HOSTNAME", "USERNAME", "TIMEZONE"):
+for k in ("HOSTNAME", "USERNAME", "TIMEZONE", "LOCALE", "KEYMAP"):
     s = s.replace(f"@{k}@", os.environ[k])
 s = s.replace("@PASSHASH@", passhash).replace("@WIFI_BLOCK@", wifi)
 assert not re.search(r"@[A-Z_]+@", s.split("\n", 1)[1]), "unfilled placeholder"

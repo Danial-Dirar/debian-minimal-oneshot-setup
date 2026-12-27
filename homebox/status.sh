@@ -10,7 +10,8 @@ while true; do
     printf '%s%s%s  %s\n\n' "$C" "$(hostname)" "$N" "$(date '+%a %d %b  %H:%M')"
 
     printf '%sMachines%s\n' "$C" "$N"
-    if ping -c1 -W1 "$DESKTOP_IP" >/dev/null 2>&1; then ok "$DESKTOP_NAME" on; else bad "$DESKTOP_NAME" "off (wake-desktop)"; fi
+    if [ -z "${DESKTOP_IP:-}" ]; then :
+    elif ping -c1 -W1 "$DESKTOP_IP" >/dev/null 2>&1; then ok "$DESKTOP_NAME" on; else bad "$DESKTOP_NAME" "off (wake-desktop)"; fi
     if command -v tailscale >/dev/null && tailscale status >/dev/null 2>&1; then ok tailscale "$(tailscale ip -4 2>/dev/null | head -1)"; else bad tailscale; fi
     echo
 
