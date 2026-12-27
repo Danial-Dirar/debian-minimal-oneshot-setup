@@ -91,6 +91,9 @@ systemctl is-active --quiet homebox-docker-guard.service || { say "Docker firewa
 tailscale serve --bg --tcp=2283 tcp://127.0.0.1:2283
 say "Immich is reachable only over Tailscale. Create the admin account now: http://$(tailscale ip -4 | head -1):2283"
 
+say "AdGuard Home (ad-blocking DNS)..."
+/opt/homebox/adguard.sh
+
 touch "$DONE"
 systemctl disable homebox-firstboot.service
 IP=$(tailscale ip -4 2>/dev/null | head -1)

@@ -5,6 +5,7 @@
 ![Debian 13](https://img.shields.io/badge/Debian-13_trixie-A81D33?logo=debian&logoColor=white)
 ![Tailscale](https://img.shields.io/badge/Tailscale-subnet_router-242424?logo=tailscale&logoColor=white)
 ![Immich](https://img.shields.io/badge/Immich-photo_cloud-4250AF?logo=immich&logoColor=white)
+![AdGuard Home](https://img.shields.io/badge/AdGuard_Home-DNS-68BC71?logo=adguard&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 ![UEFI + BIOS](https://img.shields.io/badge/boot-UEFI_%2B_BIOS-555)
 
@@ -20,6 +21,7 @@
 | 🔐 | **Tailscale** + subnet router | Your whole home LAN reachable from anywhere, even behind CGNAT. No port forwarding |
 | ⚡ | **Wake-on-LAN relay** | Wake your sleeping desktop from anywhere. Moonlight's *Wake* button just works |
 | 📸 | **Immich** | Your own iCloud Photos: automatic iPhone/Android backup, timeline, albums, map |
+| 🛡️ | **AdGuard Home** | Ad/tracker-blocking DNS for the whole LAN and every Tailscale device |
 | 📟 | **Portrait status dashboard** | The laptop screen shows machines, services, battery and temps |
 | 🔋 | **Laptop-as-server tweaks** | Lid closed = keeps running, battery charge limit, zram swap, rotated console |
 
@@ -62,6 +64,7 @@ Plug the stick into the target machine, open the one-time boot menu (F12 / F9 / 
                ├─ zram, Docker, firewall guard
                ├─ Tailscale ──► shows a login QR code: scan it with your phone
                ├─ Immich (loopback only, exposed to the tailnet via `tailscale serve`)
+               ├─ AdGuard Home (DNS :53 for LAN + tailnet, admin UI tailnet-only)
                └─ Wake-on-LAN relay, battery limit
       ▼
  Every boot ──► portrait dashboard on tty1 · login on tty2 (Ctrl+Alt+F2) or SSH
@@ -76,6 +79,15 @@ Plug the stick into the target machine, open the one-time boot menu (F12 / F9 / 
    - enable it locally with `sudo docker compose --profile ml up -d` in `/opt/immich`, or
    - point Immich at an `immich-machine-learning` container on a PC with a GPU.
 5. Give your desktop a **DHCP reservation** on the router, so its IP never changes.
+6. **AdGuard Home**: the admin password is in `/root/adguard-admin.txt` (UI: `http://<homebox-tailscale-ip>:3000`). Point clients at it:
+   - **Tailscale devices, anywhere:** admin console › DNS › add the box's Tailscale IP as a nameserver, and enable *Override local DNS*.
+   - **Whole LAN:** set the box's LAN IP as DNS in the router's DHCP settings. If the box is down, LAN DNS is down too, so keep a fallback in mind.
+
+### Add Wi-Fi later (backup for Ethernet)
+```bash
+sudo nmcli --ask device wifi connect "<SSID>"
+```
+NetworkManager prefers Ethernet automatically (lower route metric) and falls back to Wi-Fi when the cable is gone.
 
 ---
 
@@ -99,6 +111,7 @@ The desktop still needs Wake-on-LAN enabled in the **BIOS** and the **OS** (`eth
 
 ## Security
 
+- **AdGuard Home**: the setup wizard binds to `127.0.0.1` and the script finishes it with a random admin password, so nobody on the LAN can claim it. Only DNS (`:53`) is open to the LAN.
 - **Immich** is published on `127.0.0.1` only. It starts only after Tailscale is logged in, so nobody on the LAN can claim the admin account first.
 - **`docker-guard.sh`**: Debian 13 ships Docker Engine older than v28. On those versions, LAN neighbours can reach "127.0.0.1-only" ports and route straight to container IPs (this box forwards packets). The guard drops both paths, and first boot stops Immich if the guard isn't active.
   - Check from another LAN machine: `curl -m 5 http://<homebox-lan-ip>:2283` must **fail**.
@@ -128,6 +141,7 @@ The desktop still needs Wake-on-LAN enabled in the **BIOS** and the **OS** (`eth
 | `homebox/status.sh`, `dash.tmux.conf` | Portrait dashboard |
 | `homebox/wol-arp.sh`, `wake-desktop.sh` | Wake-on-LAN relay |
 | `homebox/docker-guard.sh` | Firewall rules so LAN hosts can't reach containers |
+| `homebox/adguard.sh` | AdGuard Home: host-network DNS, loopback-only wizard finished by script, UI via `tailscale serve` |
 | `homebox/battery.sh` | Charge limit via `charge_control_end_threshold` |
 | `homebox/units/*.service` | systemd units |
 

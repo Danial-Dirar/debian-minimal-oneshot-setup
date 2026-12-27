@@ -17,6 +17,9 @@ while true; do
 
     printf '%sServices%s\n' "$C" "$N"
     if curl -fs -m 3 http://127.0.0.1:2283/api/server/ping >/dev/null; then ok immich; else bad immich; fi
+    if [ "${ENABLE_ADGUARD:-yes}" = yes ]; then
+      if ss -Hlun 'sport = :53' | grep -q .; then ok adguard-dns; else bad adguard-dns; fi
+    fi
     for u in $WATCH_URLS; do
       name=${u#*://}; name=${name%%/*}
       if curl -fsI -m 5 "$u" >/dev/null 2>&1 || curl -fs -m 5 -o /dev/null "$u"; then ok "${name:0:14}"; else bad "${name:0:14}"; fi
