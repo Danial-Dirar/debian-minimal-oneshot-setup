@@ -1,6 +1,6 @@
 [Unit]
-Description=Homebox: status dashboard on tty1
-After=multi-user.target homebox-firstboot.service homeboxd.service
+Description=Homebox: portrait status dashboard on tty1
+After=multi-user.target homebox-firstboot.service
 Conflicts=getty@tty1.service
 
 [Service]
@@ -11,10 +11,8 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ReadWritePaths=/var/lib/homebox-dash
-Environment=TERM=linux LANG=C.UTF-8
-# '+' runs as root: only root may rotate the console and change its font.
-ExecStartPre=+/opt/homebox/console.sh
-ExecStart=/opt/homebox/dash.sh
+Environment=TERM=linux
+ExecStart=/usr/bin/tmux new-session -s dash /opt/homebox/status.sh \; split-window -v -l 45%% btop
 ExecStop=/usr/bin/tmux kill-session -t dash
 StandardInput=tty
 StandardOutput=tty
