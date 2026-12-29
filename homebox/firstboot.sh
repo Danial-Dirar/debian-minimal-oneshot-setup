@@ -94,6 +94,12 @@ say "Immich is reachable only over Tailscale. Create the admin account now: http
 say "AdGuard Home (ad-blocking DNS)..."
 /opt/homebox/adguard.sh
 
+say "Files (web UI, SMB, USB drives)..."
+/opt/homebox/files.sh
+
+say "Control room and dashboard..."
+/opt/homebox/control.sh
+
 touch "$DONE"
 systemctl disable homebox-firstboot.service
 IP=$(tailscale ip -4 2>/dev/null | head -1)

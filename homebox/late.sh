@@ -16,13 +16,16 @@ cp /target/opt/homebox/units/*.service /target/etc/systemd/system/
 in-target useradd --system --create-home --home-dir /var/lib/homebox-dash --shell /usr/sbin/nologin homebox-dash
 cp /target/opt/homebox/dash.tmux.conf /target/var/lib/homebox-dash/.tmux.conf
 in-target chown homebox-dash:homebox-dash /var/lib/homebox-dash/.tmux.conf
+# The dashboard reads its settings from here; no secrets are left in the file at this point.
+in-target chown root:homebox-dash /opt/homebox/config.env
+chmod 640 /target/opt/homebox/config.env
 in-target systemctl enable homebox-firstboot.service
 
 # tty1 belongs to the setup log, then to the dashboard. Log in on tty2 (Ctrl+Alt+F2) or via SSH.
 in-target systemctl disable getty@tty1.service || true
 
-# Portrait console, never blank the screen, short boot menu.
-sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet fbcon=rotate:${ROTATE:-1} consoleblank=0\"/" /target/etc/default/grub
+# Console rotation, never blank the screen, short boot menu.
+sed -i "s/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT=\"quiet fbcon=rotate:${ROTATE:-0} consoleblank=0\"/" /target/etc/default/grub
 sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=1/' /target/etc/default/grub
 in-target update-grub
 
@@ -31,7 +34,7 @@ mkdir -p /target/etc/systemd/logind.conf.d
 printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\nHandleLidSwitchDocked=ignore\n' \
   > /target/etc/systemd/logind.conf.d/homebox.conf
 
-# Bigger console font for a small portrait screen.
+# Bigger console font until the dashboard starts.
 sed -i 's/^FONTFACE=.*/FONTFACE="Terminus"/; s/^FONTSIZE=.*/FONTSIZE="8x16"/' /target/etc/default/console-setup || true
 
 # SSH: key-only if a public key was given.
