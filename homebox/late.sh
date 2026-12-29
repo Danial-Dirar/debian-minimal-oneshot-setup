@@ -16,6 +16,9 @@ cp /target/opt/homebox/units/*.service /target/etc/systemd/system/
 in-target useradd --system --create-home --home-dir /var/lib/homebox-dash --shell /usr/sbin/nologin homebox-dash
 cp /target/opt/homebox/dash.tmux.conf /target/var/lib/homebox-dash/.tmux.conf
 in-target chown homebox-dash:homebox-dash /var/lib/homebox-dash/.tmux.conf
+# The dashboard reads its settings from here; no secrets are left in the file at this point.
+in-target chown root:homebox-dash /opt/homebox/config.env
+chmod 640 /target/opt/homebox/config.env
 in-target systemctl enable homebox-firstboot.service
 
 # tty1 belongs to the setup log, then to the dashboard. Log in on tty2 (Ctrl+Alt+F2) or via SSH.
