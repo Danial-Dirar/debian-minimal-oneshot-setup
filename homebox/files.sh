@@ -34,14 +34,28 @@ cat > /etc/samba/smb.conf <<CONF
    disable spoolss = yes
    logging = systemd
 
-[files]
-   path = /srv/files
+[Homebox]
+   path = /srv/files/Homebox
    valid users = $USERNAME
    force user = $USERNAME
    read only = no
    create mask = 0644
    directory mask = 0755
+
+# Everything in one share, for computers. Hidden from the list: its top folder is read-only.
+[files]
+   path = /srv/files
+   browseable = no
+   valid users = $USERNAME
+   force user = $USERNAME
+   read only = no
+   create mask = 0644
+   directory mask = 0755
+
+# One share per mounted USB drive, written by smb-shares.sh.
+include = /run/homebox-shares.conf
 CONF
+/opt/homebox/smb-shares.sh
 testparm -s /etc/samba/smb.conf >/dev/null 2>&1
 
 umask 077
@@ -144,4 +158,4 @@ fi
 tailscale serve --bg --tcp=8080 tcp://127.0.0.1:8080 >/dev/null
 tailscale serve --bg --tcp=445 tcp://127.0.0.1:445 >/dev/null
 ip=$(tailscale ip -4 | head -1)
-say "Files: http://$ip:8080 and smb://$ip/files (tailnet only). Login in /root/files-login.txt"
+say "Files: http://$ip:8080 and smb://$ip (tailnet only). Login in /root/files-login.txt"

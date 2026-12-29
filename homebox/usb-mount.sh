@@ -17,6 +17,7 @@ if [ "$action" = remove ]; then
   # rmdir only removes an empty mount point; it can never delete files.
   mountpoint -q "$target" || rmdir "${target:?}" 2>/dev/null
   rm -f "${state:?}/${part:?}"
+  /opt/homebox/smb-shares.sh
   echo "usb: $part removed"
   exit 0
 fi
@@ -66,4 +67,5 @@ fi
 findmnt -rno OPTIONS "$target" | grep -qE '(^|,)ro(,|$)' && mode=ro
 printf '%s\n%s\n%s\n' "$target" "$mode" "$health" > "$state/$part"
 chmod 644 "$state/$part"
+/opt/homebox/smb-shares.sh
 echo "usb: $dev ($fs) mounted $mode at $target, health $health"

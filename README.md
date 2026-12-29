@@ -89,7 +89,7 @@ Plug the stick into the target machine, open the one-time boot menu (F12 / F9 / 
 
 7. **Files**: the login is in `/root/files-login.txt`.
    - **Browser:** `http://<homebox-tailscale-ip>:8080`, user `admin`. On a phone, use *Add to Home Screen*.
-   - **iPhone Files app:** *Browse › ⋯ › Connect to Server*, then `smb://<homebox-tailscale-ip>/files` with the box's login name.
+   - **iPhone Files app:** *Browse › ⋯ › Connect to Server*, then `smb://<hostname>` with the box's login name. `Homebox` (the internal disk) and each mounted USB drive are separate shares.
 
 ### USB drives
 - Plug one in and it appears under `Drives/<label>` within seconds, in both the web UI and SMB. NTFS, exFAT, FAT32, ext4, Btrfs and XFS work. Nothing is ever formatted or repaired.
@@ -159,7 +159,7 @@ The desktop still needs Wake-on-LAN enabled in the **BIOS** and the **OS** (`eth
 | `homebox/firstboot.sh` | zram, Docker, Tailscale, Immich, helpers (runs once, retries until done) |
 | `homebox/panel.py`, `dash.sh`, `console.sh`, `dash.tmux.conf`, `btop.conf` | Dashboard on the laptop screen |
 | `homebox/homeboxd.py`, `control.py`, `control.html`, `control.sh` | Daemon, control room page, and their installer |
-| `homebox/files.sh`, `usb-mount.sh`, `usb-eject.sh` | File access and USB drives |
+| `homebox/files.sh`, `smb-shares.sh`, `usb-mount.sh`, `usb-eject.sh` | File access and USB drives |
 | `assets/mkfont.py` | Builds the dashboard font |
 | `homebox/wol-arp.sh`, `wake-desktop.sh` | Wake-on-LAN relay |
 | `homebox/docker-guard.sh` | Firewall rules so LAN hosts can't reach containers |

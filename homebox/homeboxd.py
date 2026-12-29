@@ -157,6 +157,30 @@ def owners():
         time.sleep(300 if names else 10)
 
 
+def release_smb(target):
+    """Let go of a drive that Samba clients still have open. False if one of them is writing to it."""
+    held = False
+    for proc in glob.glob("/proc/[0-9]*"):
+        if not read(proc + "/comm").startswith("smbd"):      # sessions are named smbd[address]
+            continue
+        for link in [proc + "/cwd", *glob.glob(proc + "/fd/*")]:
+            try:
+                path = os.readlink(link)
+                if path != target and not path.startswith(target + "/"):
+                    continue
+                held = True
+                flags = re.search(r"flags:\s*(\d+)", read(link.replace("/fd/", "/fdinfo/"))) if "/fd/" in link else None
+                if flags and int(flags[1], 8) & 3:       # O_WRONLY or O_RDWR
+                    return False
+            except OSError:
+                pass
+    if held:
+        for share in (os.path.basename(target), "files"):
+            run("smbcontrol", "smbd", "close-share", share)
+        time.sleep(1)
+    return True
+
+
 def act(req):
     action, part = req.get("action"), req.get("part")
     if action == "wake":
@@ -179,8 +203,8 @@ def act(req):
     if drive["mounted"]:
         target = open(f"/run/homebox-usb/{part}").readline().strip()
         run("sync", "-f", target, timeout=120)
-        rc, _, err = run("umount", target, timeout=60)      # never lazy: a busy drive stays mounted
-        if rc:
+        # Never lazy: a drive that is being written to stays mounted.
+        if not release_smb(target) or run("umount", target, timeout=60)[0]:
             return False, f"{name} is still in use. Wait for copies to finish, then try again."
     run("systemctl", "stop", unit, timeout=60)
     if not any(d["disk"] == drive["disk"] and d["mounted"] for d in drives()):
